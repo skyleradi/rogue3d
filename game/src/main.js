@@ -93,7 +93,7 @@ class Game {
     this.ui.setEndTurn(false, 'End Turn');
     this.ui.setCombatUI(false);
     this.ui.setLog([`Floor ${this.run.floor} · ${this.run.hp} HP`, ...this.run.relics.map((r) => `Relic: ${r}`)]);
-    this.stage.moveCamera([0, 10.6, 15.6], [0, 2.9, -6.4], 0.9);
+    this.stage.moveCamera([0, 13.9, 8.1], [0, 0.25, -5.4], 0.9);
   }
 
   travel(nodeId) {
