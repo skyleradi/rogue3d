@@ -163,7 +163,7 @@ class Game {
     // Tall silhouettes (the boss) need the camera to pull back, or the intent
     // badge sits above the top edge of the frame where nobody can read it.
     const tall = Math.max(0, this.foeView.maxTop - 2.5);
-    this.stage.moveCamera([0, 3.35 + tall * 0.62, 8.6 + tall * 0.95], [0, 2.0 + tall * 0.5, -0.6], 0.8);
+    this.stage.moveCamera([0, 3.15 + tall * 0.62, 7.85 + tall * 0.95], [0, 1.92 + tall * 0.5, -0.9], 0.8);
     this.ui.setHint(node.type === 'elite' ? 'Elite · break it before it breaks you' : node.type === 'boss' ? 'The Ashen Crown' : 'Click a foe to aim · 1–9 to play');
     this.ui.setEndTurn(true, 'End Turn');
     this.ui.setCombatUI(true);
@@ -272,6 +272,8 @@ class Game {
         { value: this.run.floor, label: 'floors' },
         { value: this.run.kills, label: 'foes felled' },
         { value: this.run.deck.length, label: 'cards' },
+        { value: this.run.relics.length, label: 'relics' },
+        { value: this.run.gold, label: 'gold' },
       ]);
       return;
     }
@@ -291,6 +293,8 @@ class Game {
       { value: this.run.floor, label: 'floors' },
       { value: this.run.kills, label: 'foes felled' },
       { value: this.run.deck.length, label: 'cards' },
+      { value: this.run.relics.length, label: 'relics' },
+      { value: this.run.gold, label: 'gold' },
     ]);
   }
 

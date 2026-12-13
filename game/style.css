@@ -94,7 +94,7 @@ html, body {
 
 .screen {
   position: fixed; inset: 0; display: grid; place-items: center;
-  background: radial-gradient(circle at 50% 36%, #1b1229 0%, #0a0710 58%, #050308 100%);
+  background: radial-gradient(circle at 50% 36%, rgba(27,18,41,0.80) 0%, rgba(10,7,16,0.93) 58%, rgba(5,3,8,0.985) 100%);
   backdrop-filter: blur(9px);
   z-index: 20;
 }

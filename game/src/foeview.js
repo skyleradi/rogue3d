@@ -91,32 +91,32 @@ function healthTexture(foe) {
   c.height = 128;
   const g = c.getContext('2d');
   g.clearRect(0, 0, 512, 128);
-  g.font = 'bold 34px Georgia, serif';
+  g.font = 'bold 46px Georgia, serif';
   g.textAlign = 'center';
-  g.lineWidth = 7;
+  g.lineWidth = 8;
   g.strokeStyle = 'rgba(6,4,10,0.9)';
-  g.strokeText(foe.name, 256, 38);
+  g.strokeText(foe.name, 256, 44);
   g.fillStyle = foe.elite ? '#ffd08a' : foe.boss ? '#ff9ad0' : '#efe4d6';
-  g.fillText(foe.name, 256, 38);
+  g.fillText(foe.name, 256, 44);
   // bar - wide and tall enough to read at 1280x800 from the combat camera
   const w = 372;
   const x = (512 - w) / 2;
   g.fillStyle = 'rgba(8,5,12,0.92)';
-  g.fillRect(x - 6, 50, w + 12, 46);
+  g.fillRect(x - 7, 58, w + 14, 56);
   g.fillStyle = '#3b1018';
-  g.fillRect(x, 56, w, 34);
+  g.fillRect(x, 64, w, 42);
   const frac = Math.max(0, foe.hp / foe.maxHp);
   const grad = g.createLinearGradient(x, 0, x + w, 0);
   grad.addColorStop(0, '#ff5b4a');
   grad.addColorStop(1, '#ffb27a');
   g.fillStyle = grad;
-  g.fillRect(x, 56, w * frac, 34);
+  g.fillRect(x, 64, w * frac, 42);
   g.strokeStyle = 'rgba(255,220,190,0.45)';
   g.lineWidth = 3;
-  g.strokeRect(x, 56, w, 34);
-  g.font = 'bold 27px Georgia, serif';
+  g.strokeRect(x, 64, w, 42);
+  g.font = 'bold 31px Georgia, serif';
   g.fillStyle = '#fff6ee';
-  g.fillText(`${foe.hp} / ${foe.maxHp}`, 256, 82);
+  g.fillText(`${foe.hp} / ${foe.maxHp}`, 256, 96);
   if (foe.block > 0) {
     g.font = 'bold 32px Georgia, serif';
     g.fillStyle = 'rgba(6,4,10,0.95)';
@@ -142,13 +142,26 @@ export class FoeView {
     // a mage or a hound and only scales it to the encounter's size.
     const g = buildFigure(art.kind || art.shape || 'imp', art);
     g.scale.setScalar(art.size);
+    // contact shadow, sized in world units then divided back out of the rig's own
+    // scale, so it stays the width of the figure and not the figure's cube
+    const figureHeight = g.userData.height || 2;
+    const shadow = this.stage.makeContactShadow(figureHeight * 0.34, 0.62);
+    shadow.scale.setScalar(1 / art.size);
+    shadow.position.y = 0.012 / art.size;
+    g.add(shadow);
+    g.userData.contact = shadow;
     if (art.kind === 'king') {
+      // five dark shards, not seven white ones: they orbit wide enough to read as
+      // fragments instead of clutter stuck to the robe
       const shards = new THREE.Group();
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.17 + (i % 3) * 0.05, 0),
-          new THREE.MeshStandardMaterial({ color: art.glow, emissive: new THREE.Color(art.glow), emissiveIntensity: 1.1, roughness: 0.3 }));
-        sh.position.set(Math.cos(a) * 1.7, 1.7 + (i % 4) * 0.5, Math.sin(a) * 1.7);
+      const shardMat = new THREE.MeshStandardMaterial({
+        color: art.color, emissive: new THREE.Color(art.glow), emissiveIntensity: 0.42,
+        roughness: 0.42, metalness: 0.65,
+      });
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.11 + (i % 3) * 0.03, 0), shardMat);
+        sh.position.set(Math.cos(a) * 2.3, 1.5 + (i % 4) * 0.55, Math.sin(a) * 2.3);
         sh.rotation.set(a, a * 1.7, 0);
         shards.add(sh);
       }
@@ -156,7 +169,7 @@ export class FoeView {
       g.userData.shards = shards;
       const aura = new THREE.Mesh(
         new THREE.RingGeometry(1.6, 3.0, 56),
-        new THREE.MeshBasicMaterial({ color: art.glow, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: art.glow, transparent: true, opacity: 0.10, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
       );
       aura.rotation.x = -Math.PI / 2;
       aura.position.y = 0.015;
@@ -184,8 +197,8 @@ export class FoeView {
       const top = Math.max(span.max.y, 1.0);
       // Readout size tracks the silhouette, so a mite's badge does not dwarf a
       // mite while the boss still gets the biggest one on screen.
-      const badge = Math.min(1.35, Math.max(1.0, top * 0.42));
-      const hpScale = Math.min(2.15, Math.max(1.5, top * 0.62));
+      const badge = Math.min(1.5, Math.max(1.18, top * 0.46));
+      const hpScale = Math.min(2.85, Math.max(2.25, top * 0.85));
       const hpH = hpScale / 4;
       const intentSprite = this.makeSprite(() => intentCanvas(foe.intent, this.damageOf(foe)), 220, 220, badge);
       intentSprite.position.set(0, top + hpH + 0.06 + badge / 2 + 0.12, 0.25);

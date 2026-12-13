@@ -10,21 +10,30 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputEncoding = THREE.sRGBEncoding;
+    // Filmic tone mapping is the difference between "shaded polygons" and "a photo
+    // of a lit place": highlights roll off instead of clipping to white.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0a0810);
     this.scene.fog = new THREE.FogExp2(0x0a0810, 0.055);
+    // Armour needs something to reflect. Without an environment map metal has only
+    // the direct lights to answer to, and a breastplate turns into a flat black
+    // shape. The map is generated from a handful of coloured panes, so it costs no
+    // file and still gives every plate a warm top and a cold rim.
+    this.makeEnvironment();
 
     this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
     this.camera.position.set(0, 3.2, 9.6);
     this.camera.lookAt(0, 1.5, 0);
 
-    const hemi = new THREE.HemisphereLight(0x3d4a7a, 0x1a0f0c, 0.55);
+    const hemi = new THREE.HemisphereLight(0x4a5a8e, 0x241512, 0.66);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xffd9a8, 1.15);
+    const key = new THREE.DirectionalLight(0xffe0b8, 1.3);
     key.position.set(4.5, 9, 6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -34,11 +43,20 @@ export class Stage {
     key.shadow.camera.right = 12;
     key.shadow.camera.top = 12;
     key.shadow.camera.bottom = -12;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.022;
     this.scene.add(key);
+    this.key = key;
 
-    const rim = new THREE.PointLight(0x4f7cff, 14, 26, 2);
-    rim.position.set(-6, 4.5, -3);
+    const rim = new THREE.PointLight(0x5b86ff, 22, 30, 2);
+    rim.position.set(-6, 5.0, -4);
     this.scene.add(rim);
+
+    // A cold back light directly behind the board: it draws a bright edge on every
+    // shoulder and cloak, which is what separates a figure from the dark behind it.
+    const back = new THREE.DirectionalLight(0x8fb6ff, 1.05);
+    back.position.set(-2.5, 5.5, -9);
+    this.scene.add(back);
 
     const ember = new THREE.PointLight(0xff6a2a, 9, 16, 2);
     ember.position.set(3.4, 1.2, 3.2);
@@ -47,9 +65,10 @@ export class Stage {
 
     // Front fill, kept on the camera: without it, armour and cloaks lit only from
     // behind read as flat black cut-outs instead of figures.
-    const fill = new THREE.DirectionalLight(0xbcd0ff, 0.62);
+    const fill = new THREE.DirectionalLight(0xc6d6ff, 0.82);
     fill.position.set(0, 3.4, 12);
     this.scene.add(fill);
+    this.fill = fill;
 
     this.floor = this.makeFloor();
     this.scene.add(this.floor);
@@ -164,6 +183,77 @@ export class Stage {
     const points = new THREE.Points(geo, mat);
     points.frustumCulled = false;
     return points;
+  }
+
+  // A prefiltered environment built from coloured panes: warm from above, cold from
+  // the sides, ember from the floor. PMREM blurs it into a sky, so a polished
+  // pauldron picks up a soft warm-to-blue sweep exactly like a real one would.
+  makeEnvironment() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new THREE.Scene();
+
+    // gradient dome, vertex-coloured so the horizon never bands
+    const domeGeo = new THREE.SphereGeometry(60, 32, 24);
+    const pos = domeGeo.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    const top = new THREE.Color(0x2a3358);
+    const mid = new THREE.Color(0x14101f);
+    const bot = new THREE.Color(0x3a1a10);
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) / 60;
+      const c = y > 0 ? mid.clone().lerp(top, Math.pow(y, 0.7)) : mid.clone().lerp(bot, Math.pow(-y, 0.8));
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    domeGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    envScene.add(new THREE.Mesh(domeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+
+    // three soft light panes: the warm key, the cold rim, the ember pool
+    const panes = [
+      [-16, 22, 12, 0xffd8a8, 26, 26],
+      [24, 12, -14, 0x6f9bff, 24, 24],
+      [6, -6, 22, 0xff7030, 22, 22],
+    ];
+    for (const [x, y, z, color, w, h] of panes) {
+      const pane = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
+      );
+      pane.position.set(x, y, z);
+      pane.lookAt(0, 2, 0);
+      envScene.add(pane);
+    }
+
+    const rt = pmrem.fromScene(envScene, 0.04, 0.1, 200);
+    this.scene.environment = rt.texture;
+    this.envRT = rt;
+    pmrem.dispose();
+    domeGeo.dispose();
+  }
+
+  // A soft dark ellipse pinned to the floor under a figure. Real shadows come from
+  // the shadow map, but a contact shadow is what stops a model reading as pasted on
+  // top of the ground instead of standing on it.
+  makeContactShadow(radius = 0.5, opacity = 0.55) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, `rgba(0,0,0,${opacity})`);
+    grad.addColorStop(0.45, `rgba(0,0,0,${opacity * 0.55})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, opacity: 1,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.012;
+    mesh.renderOrder = 1;
+    return mesh;
   }
 
   resize() {

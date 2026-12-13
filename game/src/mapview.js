@@ -130,9 +130,15 @@ export class MapView {
         ring.position.y = 0.03;
         holder.add(ring);
       }
-      const label = this.makeLabel(roomLabel(node.type), color, node.type === 'boss');
-      label.position.y = 0.98;
-      holder.add(label);
+      // Only the rooms you can actually take are named, plus the boss. Naming all
+      // fourteen rows turns the road into a wall of signs; naming the next step
+      // keeps the choice legible and the climb readable.
+      const named = reachable || isCurrent || node.type === 'boss';
+      if (named) {
+        const label = this.makeLabel(roomLabel(node.type), color, node.type === 'boss');
+        label.position.set(0.16, 0.0, 0.0);
+        holder.add(label);
+      }
 
       this.group.add(holder);
       if (reachable) this.pickables.push(plinth);
@@ -152,44 +158,118 @@ export class MapView {
       bowl.position.set(x, y + 1.36, z);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.4, 7), flameMat);
       flame.position.set(x, y + 1.6, z);
-      const light = new THREE.PointLight(0xff9440, 3.4, 9, 2);
-      light.position.set(x, y + 1.7, z);
-      this.group.add(post, bowl, flame, light);
+      // the glow is what carries the light; only two torches cast a real point light,
+      // because every extra light re-shades every surface in the scene
+      this.group.add(post, bowl, flame, this.makeGlow(0xffa04a, 1.6, x, y + 1.66, z));
+      let light = null;
+      if (this.torches.length < 2) {
+        light = new THREE.PointLight(0xff9440, 3.4, 9, 2);
+        light.position.set(x, y + 1.7, z);
+        this.group.add(light);
+      }
       this.torches.push({ flame, light, seed: Math.random() * 10 });
     }
 
     this.group.position.y = 0;
   }
 
+  // A soft additive bloom sprite: a flame, a sigil or a lit orb all need to bleed
+  // into the air around them, and a sprite does that for a fraction of a composer.
+  makeGlow(color, size, x, y, z) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(0.3, 'rgba(255,255,255,0.32)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color, transparent: true, opacity: 0.9,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    sprite.scale.set(size, size, 1);
+    sprite.position.set(x, y, z);
+    return sprite;
+  }
+
+  // A plaque that stands on the plinth instead of a caption floating in front of the
+  // camera: a real mesh, lit like the stone around it, so the word belongs to the
+  // place. The texture is only the carved face; the body of the stone is geometry.
   makeLabel(text, color, big) {
     const c = document.createElement('canvas');
     c.width = 512;
-    c.height = 128;
+    c.height = 160;
     const g = c.getContext('2d');
-    g.clearRect(0, 0, 512, 128);
-    // a dark plate behind the word keeps it readable against the far floor
-    g.fillStyle = 'rgba(10,7,16,0.72)';
+    g.clearRect(0, 0, 512, 160);
+    const hex = `#${new THREE.Color(color).getHexString()}`;
+
     g.beginPath();
-    g.moveTo(46, 128);
-    g.lineTo(78, 100);
-    g.lineTo(434, 100);
-    g.lineTo(466, 128);
+    g.moveTo(20, 130);
+    g.lineTo(44, 22);
+    g.lineTo(468, 22);
+    g.lineTo(492, 130);
     g.closePath();
+    const stone = g.createLinearGradient(0, 22, 0, 130);
+    stone.addColorStop(0, '#3a3248');
+    stone.addColorStop(0.55, '#2a2336');
+    stone.addColorStop(1, '#1a1524');
+    g.fillStyle = stone;
     g.fill();
-    g.fillRect(78, 32, 356, 68);
-    g.font = `bold ${big ? 44 : 34}px Georgia, serif`;
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(160,140,205,0.6)';
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(4,2,8,0.75)';
+    g.stroke();
+
+    // the word cut into the face, then lit from behind the cut
+    g.font = `bold ${big ? 46 : 36}px Georgia, serif`;
     g.textAlign = 'center';
-    g.lineWidth = 8;
-    g.strokeStyle = 'rgba(6,4,10,0.92)';
-    g.strokeText(text, 256, 82);
-    g.fillStyle = `#${new THREE.Color(color).getHexString()}`;
-    g.fillText(text, 256, 82);
+    g.fillStyle = 'rgba(0,0,0,0.65)';
+    g.fillText(text, 257, 101);
+    g.fillStyle = hex;
+    g.fillText(text, 256, 98);
+    g.lineWidth = 1;
+    g.strokeStyle = 'rgba(255,255,255,0.22)';
+    g.strokeText(text, 256, 97);
+
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(big ? 3.0 : 2.1, big ? 0.75 : 0.52, 1);
-    return sprite;
+    tex.anisotropy = 4;
+    const w = big ? 2.05 : 1.42;
+    const h = big ? 0.64 : 0.44;
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex, transparent: true, roughness: 0.86, metalness: 0.06,
+      emissive: new THREE.Color(0xffffff), emissiveMap: tex, emissiveIntensity: 0.16,
+    });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    face.position.z = 0.031;
+    // thin stone behind the carved face, so the board has an edge to catch light
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x211a2c, roughness: 0.92, metalness: 0.14 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w * 0.97, h, 0.06), bodyMat);
+    body.position.z = -0.03;
+    body.castShadow = true;
+    // A signpost, not a caption: the board is bolted to a post that is planted in
+    // the same ground the plinth stands on, so it shares the scene's light and
+    // swings with height the way an object does.
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x2f2739, roughness: 0.55, metalness: 0.8 });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.046, 1.06, 8), ironMat);
+    post.position.set(w * 0.42, 0.53, -0.06);
+    post.castShadow = true;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 6, 14), ironMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(w * 0.42, 1.02, -0.06);
+    const board = new THREE.Group();
+    board.add(body, face);
+    board.position.set(w * 0.5, 0.99, 0);
+    board.rotation.x = -0.3;
+    board.rotation.y = -0.16;
+    const holder = new THREE.Group();
+    holder.add(post, collar, board);
+    return holder;
   }
 
   nodeFromObject(obj) {
@@ -215,7 +295,7 @@ export class MapView {
     }
     for (const t of this.torches || []) {
       const f = 0.72 + Math.sin(this.time * 9 + t.seed) * 0.16 + Math.sin(this.time * 21.7 + t.seed) * 0.08;
-      t.light.intensity = 2.6 + f * 1.5;
+      if (t.light) t.light.intensity = 2.6 + f * 1.5;
       t.flame.scale.set(1, 0.85 + f * 0.4, 1);
     }
   }
