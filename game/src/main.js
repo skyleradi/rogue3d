@@ -11,9 +11,9 @@ import { Audio } from './audio.js';
 import { Ui } from './ui.js';
 import { Combat } from './combat.js';
 import { buildMap, nodeById, roomLabel } from './mapgen.js';
-import { STARTER_DECK, REWARD_POOL, cardById } from './cards.js';
+import { STARTER_DECK, REWARD_POOL, cardById, canUpgrade } from './cards.js';
 import { ENCOUNTERS } from './enemies.js';
-import { RELIC_POOL } from './relics.js';
+import { RELIC_POOL, relicById } from './relics.js';
 import { makeRng } from './rng.js';
 
 const START_HP = 70;
@@ -37,6 +37,7 @@ class Game {
     this.ui.onStart(() => this.newRun());
     this.ui.onEndTurn(() => this.endTurn());
     this.ui.onSkipReward(() => this.resumeMap());
+    this.ui.onDeck(() => this.toggleDeck());
     this.wireInput();
     this.last = performance.now();
     this.tick = this.tick.bind(this);
@@ -72,6 +73,9 @@ class Game {
     this.ui.hideOver();
     this.ui.hideReward();
     this.ui.setRelics(this.run.relics);
+    this.ui.setDeckCount(this.run.deck.length);
+    this.ui.hideDeck();
+    this.ui.setStatus(this.run.statuses || {});
     this.ui.setHint('Choose a room on the road');
     this.goMap();
     this.audio.play('map');
@@ -90,9 +94,11 @@ class Game {
     this.mapView.build(this.run.map, this.run.currentId, reachable);
     this.ui.setRun({ hp: this.run.hp, maxHp: this.run.maxHp, floor: this.run.floor, gold: this.run.gold, seed: this.seed });
     this.ui.setEnergy(0, 3);
+    this.ui.setDeckCount(this.run.deck.length);
+    this.ui.setStatus({});
     this.ui.setEndTurn(false, 'End Turn');
     this.ui.setCombatUI(false);
-    this.ui.setLog([`Floor ${this.run.floor} · ${this.run.hp} HP`, ...this.run.relics.map((r) => `Relic: ${r}`)]);
+    this.ui.setLog([`Floor ${this.run.floor} · ${this.run.hp} HP`, ...this.run.relics.map((r) => `Relic: ${(relicById(r) || { name: r }).name}`)]);
     this.stage.moveCamera([0, 13.9, 8.1], [0, 0.25, -5.4], 0.9);
   }
 
@@ -106,19 +112,36 @@ class Game {
     this.run.floor = node.row + 1;
     this.audio.play('click');
     if (node.type === 'rest') {
+      // A rest is a decision, not a gift: mend now, or spend the stop on the deck.
       const healed = Math.min(this.run.maxHp - this.run.hp, Math.round(this.run.maxHp * 0.3));
-      this.run.hp += healed;
-      this.ui.setRun({ hp: this.run.hp, maxHp: this.run.maxHp, floor: this.run.floor, gold: this.run.gold });
-      this.ui.showReward('Ember Rest', `You mend ${healed} HP by the coals.`, [], () => {}, () => this.resumeMap());
-      this.ui.rewardCards.innerHTML = '';
+      this.ui.showOptions('Ember Rest', `The coals are warm. Heal <b>${healed} HP</b>, or stay and temper a card — one energy cheaper for the rest of the run.`, [
+        { key: 'mend', name: 'Mend', tag: 'heal', text: `Recover ${healed} HP now.`, seal: '❧' },
+        { key: 'temper', name: 'Temper', tag: 'upgrade', text: 'Choose a card in the deck. It costs 1 less energy, forever.', seal: '✧' },
+      ], (key) => {
+        if (key === 'mend') {
+          this.run.hp += healed;
+          this.ui.setRun({ hp: this.run.hp, maxHp: this.run.maxHp, floor: this.run.floor, gold: this.run.gold });
+          this.ui.flashBanner(`+${healed} HP`);
+          this.resumeMap();
+        } else {
+          this.showTemper();
+        }
+      }, () => this.resumeMap());
       return;
     }
     if (node.type === 'shop') {
-      const picks = this.rng.pick3(REWARD_POOL);
-      this.ui.showReward('Peddler', 'Take one card. He asks only for the story.', picks, (id) => {
-        this.gainCard(id);
-        this.resumeMap();
-      }, () => this.resumeMap());
+      // Gold only means something if it buys: the peddler keeps three cards, a
+      // relic and a grindstone, and none of them are free.
+      const stock = this.rng.pick3(REWARD_POOL).slice();
+      const relicPool = RELIC_POOL.filter((r) => !this.run.relics.includes(r));
+      this.shop = {
+        cards: stock,
+        relic: relicPool.length ? this.rng.pick(relicPool) : null,
+        cardPrice: 42 + this.run.floor * 3,
+        relicPrice: 96,
+        removePrice: 58,
+      };
+      this.openShop();
       return;
     }
     if (node.type === 'chest') {
@@ -127,8 +150,10 @@ class Game {
         const relicId = this.rng.pick(pool);
         this.run.relics.push(relicId);
         this.ui.setRelics(this.run.relics);
-        this.ui.showReward('Cache', `You found a relic: ${relicId}.`, [], () => {}, () => this.resumeMap());
-        this.ui.rewardCards.innerHTML = '';
+        const relic = relicById(relicId);
+        this.ui.showOptions('Cache', `You break the seal on <b>${relic.name}</b>.`, [
+          { key: 'take', name: relic.name, tag: 'relic', text: relic.text, seal: '◆' },
+        ], () => this.resumeMap(), () => this.resumeMap());
       } else {
         this.resumeMap();
       }
@@ -235,8 +260,14 @@ class Game {
     c.on('victory', () => this.onVictory());
     c.on('defeat', () => this.onDefeat());
     c.on('intent', () => this.foeView.refresh());
+    c.on('status', () => {
+      this.ui.setStatus(c.player.statuses);
+      this.foeView.refresh();
+    });
 
     c.start();
+    this.ui.setStatus(c.player.statuses);
+    this.ui.setDeckCount(this.run.deck.length);
   }
 
   playCard(index) {
@@ -300,8 +331,135 @@ class Game {
 
   gainCard(id) {
     this.run.deck.push(id);
+    this.ui.setDeckCount(this.run.deck.length);
     this.audio.play('draw');
     this.ui.setHint(`Added ${cardById(id).name} to the deck`);
+  }
+
+  // ---- the deck panel ----
+  toggleDeck() {
+    if (this.ui.deckOpen()) {
+      this.ui.hideDeck();
+      return;
+    }
+    if (!this.run) return;
+    const hp = this.combat && this.combat.player ? this.combat.player.hp : this.run.hp;
+    this.ui.showDeck({ deck: this.run.deck, relics: this.run.relics, floor: this.run.floor, gold: this.run.gold, hp, maxHp: this.run.maxHp });
+    this.audio.play('click');
+  }
+
+  // ---- tempering ----
+  showTemper() {
+    const counts = new Map();
+    for (const id of this.run.deck) if (canUpgrade(id)) counts.set(id, (counts.get(id) || 0) + 1);
+    const ids = [...counts.keys()];
+    if (!ids.length) {
+      this.ui.flashBanner('Nothing left to temper');
+      this.resumeMap();
+      return;
+    }
+    const options = ids.map((id) => {
+      const def = cardById(id);
+      return {
+        key: id,
+        name: def.name,
+        tag: `${def.cost} → ${Math.max(0, def.cost - 1)} energy · ${counts.get(id)}× in deck`,
+        text: def.text,
+        seal: '✧',
+      };
+    });
+    this.ui.showOptions('Temper', 'One card loses one point of cost for the rest of the run.', options, (id) => {
+      const at = this.run.deck.indexOf(id);
+      if (at >= 0) this.run.deck[at] = `${id}+`;
+      this.audio.play('card');
+      this.ui.flashBanner(`${cardById(id).name} tempered`);
+      this.resumeMap();
+    }, () => this.resumeMap());
+  }
+
+  // ---- the peddler ----
+  openShop() {
+    const shop = this.shop;
+    if (!shop) {
+      this.resumeMap();
+      return;
+    }
+    const options = shop.cards.map((id) => {
+      const def = cardById(id);
+      return {
+        key: `card:${id}`,
+        name: def.name,
+        tag: `${def.cost} energy · ${def.type}`,
+        text: def.text,
+        price: shop.cardPrice,
+        disabled: this.run.gold < shop.cardPrice,
+        seal: '✦',
+      };
+    });
+    if (shop.relic) {
+      const relic = relicById(shop.relic);
+      options.push({
+        key: `relic:${shop.relic}`,
+        name: relic.name,
+        tag: 'relic',
+        text: relic.text,
+        price: shop.relicPrice,
+        disabled: this.run.gold < shop.relicPrice,
+        seal: '◆',
+      });
+    }
+    options.push({
+      key: 'remove',
+      name: 'Grindstone',
+      tag: 'service',
+      text: 'Remove one card from the deck for good.',
+      price: shop.removePrice,
+      disabled: this.run.gold < shop.removePrice,
+      seal: '✕',
+    });
+    this.ui.showOptions('The Peddler', `He takes gold, not stories. You carry <b>◈ ${this.run.gold}</b>.`, options, (key) => this.buy(key), () => this.resumeMap());
+  }
+
+  buy(key) {
+    const shop = this.shop;
+    if (!shop) return;
+    const [kind, id] = key.split(':');
+    const price = kind === 'card' ? shop.cardPrice : kind === 'relic' ? shop.relicPrice : shop.removePrice;
+    if (this.run.gold < price) return;
+    this.run.gold -= price;
+    this.audio.play('click');
+    if (kind === 'card') {
+      this.gainCard(id);
+      shop.cards = shop.cards.filter((c) => c !== id);
+    } else if (kind === 'relic') {
+      this.run.relics.push(id);
+      this.ui.setRelics(this.run.relics);
+      shop.relic = null;
+    } else {
+      this.showGrind(price);
+      return;
+    }
+    this.ui.setRun({ hp: this.run.hp, maxHp: this.run.maxHp, floor: this.run.floor, gold: this.run.gold });
+    if (this.run.gold >= Math.min(shop.cardPrice, shop.removePrice)) this.openShop();
+    else this.resumeMap();
+  }
+
+  showGrind() {
+    const counts = new Map();
+    for (const id of this.run.deck) counts.set(id, (counts.get(id) || 0) + 1);
+    const options = [...counts.keys()].map((id) => {
+      const def = cardById(id);
+      return { key: id, name: def.name, tag: `${def.cost} energy · ${counts.get(id)}× in deck`, text: def.text, seal: '✕' };
+    });
+    this.ui.showOptions('Grindstone', 'One card leaves the deck for good. Thin decks draw their best cards.', options, (id) => {
+      const at = this.run.deck.indexOf(id);
+      if (at >= 0) this.run.deck.splice(at, 1);
+      this.ui.setDeckCount(this.run.deck.length);
+      this.shop.removePrice = 0;
+      this.shop.cards = this.shop.cards || [];
+      this.ui.flashBanner(`${cardById(id).name} ground away`);
+      this.resumeMap();
+    }, () => this.resumeMap());
   }
 
   resumeMap() {
@@ -364,12 +522,20 @@ class Game {
   }
 
   onKey(e) {
+    // The deck panel is a read-only overlay: while it is up, the keys that would
+    // play a card belong to nothing.
+    if (this.ui.deckOpen()) {
+      if (e.key === 'd' || e.key === 'D' || e.key === 'Escape') this.ui.hideDeck();
+      return;
+    }
     if (e.key >= '1' && e.key <= '9' && this.mode === 'combat') {
       const idx = Number(e.key) - 1;
       if (idx < this.handView.cards.length) this.playCard(idx);
     } else if (e.code === 'Space') {
       e.preventDefault();
       this.endTurn();
+    } else if (e.key === 'd' || e.key === 'D') {
+      this.toggleDeck();
     } else if (e.key === 'm' || e.key === 'M') {
       if (this.mode === 'combat') this.ui.flashBanner('Map is locked during a fight');
       else this.goMap();

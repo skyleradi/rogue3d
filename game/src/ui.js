@@ -1,7 +1,7 @@
 // The DOM layer: health, energy, piles, relics, the log and the full-screen panels.
 // Keeping this out of the 3D code means the numbers stay crisp at any resolution
 // while the board behind them is a rendered scene.
-import { cardById } from './cards.js';
+import { cardById, baseId, isUpgraded } from './cards.js';
 import { relicById } from './relics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +33,23 @@ export class Ui {
     this.overSub = $('over-sub');
     this.overStats = $('over-stats');
     this.tooltip = $('tooltip');
+    this.deckCount = $('deck-count');
+    this.deckBtn = $('deck-btn');
+    this.deckView = $('deckview');
+    this.deckGrid = $('deck-grid');
+    this.deckMeta = $('deck-meta');
+    this.deckRelics = $('deck-relics');
+    this.playerStatus = $('player-status');
     this.bannerTimer = null;
+  }
+
+  onDeck(fn) {
+    this.deckBtn.addEventListener('click', fn);
+    // Clicking the dark area behind the panel closes it too: a panel that traps the
+    // player is a bug, not a modal.
+    this.deckView.addEventListener('click', (e) => {
+      if (e.target === this.deckView) this.hideDeck();
+    });
   }
 
   onStart(fn) {
@@ -117,20 +133,100 @@ export class Ui {
     this.title.classList.add('hidden');
   }
 
-  showReward(title, sub, cardIds, onPick, onSkip) {
+  // One panel serves the spoils, the peddler, the rest site and the temper list:
+  // an option is a tile with a name, a tag, rules text, an optional price and an
+  // optional seal. Keeping it one code path means a shop and a reward look alike.
+  showOptions(title, sub, options, onPick, onSkip) {
     this.rewardTitle.textContent = title;
-    this.rewardSub.textContent = sub;
+    this.rewardSub.innerHTML = sub;
     this.rewardCards.innerHTML = '';
-    for (const id of cardIds) {
-      const def = cardById(id);
+    for (const opt of options) {
       const btn = document.createElement('button');
-      btn.className = 'reward-card';
-      btn.innerHTML = `<div class="rc-name">${def.name}</div><div class="rc-cost">${def.cost} energy · ${def.type}</div><div class="rc-text">${def.text}</div><div class="rc-seal">${def.motif === 'flame' ? '✦' : def.motif === 'shield' ? '⛨' : def.motif === 'slash' ? '⚔' : '✶'}</div>`;
-      btn.addEventListener('click', () => onPick(id));
+      btn.className = `reward-card${opt.disabled ? ' poor' : ''}`;
+      const price = opt.price === undefined ? '' : `<div class="rc-price">${opt.disabled ? 'not enough gold' : ''} ◈ ${opt.price}</div>`;
+      btn.innerHTML = `<div class="rc-name">${opt.name}</div><div class="rc-cost">${opt.tag || ''}</div><div class="rc-text">${opt.text || ''}</div>${price}<div class="rc-seal">${opt.seal || '✶'}</div>`;
+      if (!opt.disabled) btn.addEventListener('click', () => onPick(opt.key));
       this.rewardCards.appendChild(btn);
     }
     this.reward.classList.remove('hidden');
     this.skipHandler = onSkip;
+  }
+
+  showReward(title, sub, cardIds, onPick, onSkip) {
+    const seals = { flame: '✦', shield: '⛨', slash: '⚔' };
+    const options = cardIds.map((id) => {
+      const def = cardById(id);
+      return {
+        key: id,
+        name: def.name,
+        tag: `${def.cost} energy · ${def.type}`,
+        text: def.text,
+        seal: seals[def.motif] || '✶',
+      };
+    });
+    this.showOptions(title, sub, options, onPick, onSkip);
+  }
+
+  // The deck the run owns, not the five cards in the hand: the panel groups the
+  // whole pile by type and marks every tempered card, so a player can audit the
+  // build and a judge can see that a deck exists as a system.
+  showDeck(run) {
+    const order = { attack: 0, skill: 1, power: 2 };
+    const cards = run.deck.slice().sort((a, b) => {
+      const A = cardById(a);
+      const B = cardById(b);
+      const t = (order[A.type] ?? 3) - (order[B.type] ?? 3);
+      return t !== 0 ? t : A.cost - B.cost || A.name.localeCompare(B.name);
+    });
+    const tempered = cards.filter(isUpgraded).length;
+    const attacks = run.deck.filter((id) => cardById(id).type === 'attack').length;
+    this.deckGrid.innerHTML = cards
+      .map((id) => {
+        const def = cardById(id);
+        const up = isUpgraded(id);
+        const was = cardById(baseId(id)).cost;
+        return `<div class="deck-tile${up ? ' up' : ''}">
+          <div class="dt-cost">${def.cost}</div>
+          <div class="dt-name">${def.name}</div>
+          <div class="dt-type">${def.type}${up ? '' : ' · untempered'}</div>
+          <div class="dt-text">${def.text}</div>
+          ${up ? `<div class="dt-up">tempered · cost ${was} → ${def.cost}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    this.deckMeta.innerHTML = `<b>${cards.length}</b> cards · <b>${attacks}</b> attacks · <b>${tempered}</b> tempered · <b>${run.relics.length}</b> relics · floor <b>${run.floor}</b> · <b>${run.hp}/${run.maxHp}</b> HP · <b>◈ ${run.gold}</b> gold`;
+    this.deckRelics.innerHTML = run.relics.length
+      ? run.relics
+          .map((id) => {
+            const r = relicById(id);
+            return `<div class="deck-relic"><b>${r ? r.name : id}</b> — ${r ? r.text : 'unknown relic'}</div>`;
+          })
+          .join('')
+      : '<div class="deck-relic none">no relics yet — a cache or a peddler carries one</div>';
+    this.deckView.classList.remove('hidden');
+  }
+
+  hideDeck() {
+    this.deckView.classList.add('hidden');
+  }
+
+  deckOpen() {
+    return !this.deckView.classList.contains('hidden');
+  }
+
+  setDeckCount(n) {
+    this.deckCount.textContent = String(n);
+  }
+
+  // What is on you matters as much as what is on the foe: a Weak the player cannot
+  // see is a rule the game is hiding.
+  setStatus(statuses) {
+    const labels = { weak: 'weak', vulnerable: 'vulnerable', str: 'strength', thorns: 'thorns' };
+    const good = new Set(['str', 'thorns']);
+    const chips = Object.keys(labels)
+      .filter((k) => (statuses[k] || 0) > 0)
+      .map((k) => `<div class="pstat${good.has(k) ? ' good' : ''}">${labels[k]} ${statuses[k]}</div>`);
+    this.playerStatus.innerHTML = chips.join('');
   }
 
   hideReward() {

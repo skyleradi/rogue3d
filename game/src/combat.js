@@ -265,7 +265,7 @@ export class Combat {
   start() {
     this.turn = 1;
     this.note(`Encounter: ${this.foes.map((f) => f.name).join(', ')}.`);
-    this.runRelicHook('combatStart');
+    this.firstTurn = true;
     this.beginPlayerTurn();
   }
 
@@ -275,6 +275,12 @@ export class Combat {
     this.player.energy = this.player.maxEnergy;
     this.player.discount = 0;
     this.tickStatuses(this.player, 'player');
+    // Combat-start relics land after block is wiped for the turn, or a relic that
+    // grants Block would be erased by the very reset that opens the fight.
+    if (this.firstTurn) {
+      this.firstTurn = false;
+      this.runRelicHook('combatStart');
+    }
     this.runRelicHook('turnStart');
     this.drawCards(5 + (this.player.bonusDraw || 0));
     this.emit('turnStart', { turn: this.turn });
@@ -312,7 +318,15 @@ export class Combat {
     const living = this.foes.filter((f) => f.alive);
     const target = def.ops.some((op) => op.all) ? living[0] : living[Math.min(targetIndex, living.length - 1)] || living[0];
     this.hand.splice(index, 1);
-    this.discardPile.push(entry.cardId);
+    // A card that says Exhaust leaves the fight: it goes to the exhaust pile, not
+    // the discard, so the reshuffle never hands it back. Reading the flag here is
+    // what makes the printed word true.
+    if (def.exhaust) {
+      this.exhaustPile.push(entry.cardId);
+      this.note(`${def.name} burns out of the deck for this fight.`);
+    } else {
+      this.discardPile.push(entry.cardId);
+    }
     this.note(`Played ${def.name}${cost ? ` (${cost})` : ''}.`);
     this.emit('cardPlayed', { cardId: entry.cardId, def, target });
     for (const op of def.ops) this.applyOp(op, { target, self: this.player });

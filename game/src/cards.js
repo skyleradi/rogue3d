@@ -50,10 +50,38 @@ export const STARTER_DECK = [
 
 export const REWARD_POOL = Object.keys(CARDS).filter((id) => !STARTER_DECK.includes(id));
 
+// A tempered card is the same card whose id carries a trailing '+'. The upgrade is
+// one rule — it costs one less energy — so a tempered deck needs no second copy of
+// the catalogue and no branch in the engine: every lookup strips the mark, then
+// hands back a definition with the cheaper cost and the marked name.
+export function isUpgraded(id) {
+  return typeof id === 'string' && id.endsWith('+');
+}
+
+export function baseId(id) {
+  return isUpgraded(id) ? id.slice(0, -1) : id;
+}
+
+export function canUpgrade(id) {
+  const base = CARDS[baseId(id)];
+  return !!base && base.cost > 0 && !isUpgraded(id);
+}
+
+const temperCache = new Map();
+
 export function cardById(id) {
-  return CARDS[id] || CARDS.jab;
+  const base = CARDS[baseId(id)] || CARDS.jab;
+  if (!isUpgraded(id)) return base;
+  if (!temperCache.has(id)) {
+    temperCache.set(id, { ...base, name: `${base.name} +`, cost: Math.max(0, base.cost - 1), upgraded: true });
+  }
+  return temperCache.get(id);
 }
 
 export function cardCost(id) {
-  return CARDS[id] ? CARDS[id].cost : 0;
+  return CARDS[baseId(id)] ? cardById(id).cost : 0;
+}
+
+export function plainName(id) {
+  return (CARDS[baseId(id)] || CARDS.jab).name;
 }

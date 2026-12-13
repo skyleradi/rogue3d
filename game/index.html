@@ -29,6 +29,10 @@
         <div class="pile"><span class="pile-n">Exhaust</span><span id="exhaust-count">0</span></div>
       </div>
 
+      <button id="deck-btn" class="deck-btn"><span class="pile-n">Deck</span><span id="deck-count">12</span></button>
+
+      <div id="player-status" class="player-status"></div>
+
       <div id="relic-row" class="relic-row"></div>
 
       <div id="energy" class="energy">
@@ -55,8 +59,20 @@
         </p>
         <button id="start-btn" class="cta">Begin the climb</button>
         <div class="legend">
-          <span><b>1–9</b> play card</span><span><b>Click</b> pick target</span><span><b>Space</b> end turn</span><span><b>M</b> map</span>
+          <span><b>1–9</b> play card</span><span><b>Click</b> pick target</span><span><b>Space</b> end turn</span><span><b>D</b> deck</span><span><b>M</b> map</span>
         </div>
+      </div>
+    </div>
+
+    <div id="deckview" class="screen hidden">
+      <div class="deck-inner">
+        <div class="deck-head">
+          <h2>The Deck</h2>
+          <div id="deck-meta" class="deck-meta"></div>
+        </div>
+        <div id="deck-grid" class="deck-grid"></div>
+        <div id="deck-relics" class="deck-relics"></div>
+        <div class="deck-foot">Every card the run owns, not just the hand · <b>D</b> or <b>Esc</b> closes</div>
       </div>
     </div>
 

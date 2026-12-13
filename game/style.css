@@ -154,7 +154,69 @@ html, body {
 }
 .tooltip.hidden { display: none; }
 
-/* Combat-only chrome: the map screen should not look like a fight in progress. */
+/* ---- the deck panel: the whole deck at once, not just the hand ---- */
+.deck-btn {
+  position: absolute; top: 64px; right: 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 16px 8px; cursor: pointer; font-family: inherit; color: #f0dfc9;
+  background: linear-gradient(160deg, rgba(46, 30, 60, 0.95), rgba(16, 11, 22, 0.95));
+  border: 1px solid rgba(255, 200, 140, 0.34); border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+.deck-btn:hover { border-color: #ffcf92; transform: translateY(-1px); }
+.deck-btn span:last-child { font-size: 18px; }
+
+.deck-inner { width: min(1180px, 94vw); text-align: center; }
+.deck-head h2 { font-size: 30px; letter-spacing: 0.2em; text-transform: uppercase; margin: 0; color: #ffe0ae; }
+.deck-meta { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #b6a3c8; margin: 6px 0 16px; }
+.deck-meta b { color: #ffd08a; }
+
+.deck-grid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px; text-align: left;
+}
+.deck-tile {
+  position: relative; padding: 8px 9px 9px; min-height: 104px;
+  background: linear-gradient(168deg, rgba(40, 26, 55, 0.96), rgba(16, 11, 22, 0.96));
+  border: 1px solid rgba(220, 190, 240, 0.2); border-radius: 9px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+}
+.deck-tile.up { border-color: rgba(232, 180, 90, 0.65); box-shadow: 0 0 0 1px rgba(232, 180, 90, 0.22) inset, 0 8px 18px rgba(0, 0, 0, 0.4); }
+.deck-tile .dt-cost {
+  position: absolute; top: 7px; right: 8px;
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: bold; color: #2a1404;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #f0a13c);
+}
+.deck-tile .dt-name { font-size: 13px; color: #f4e6d6; padding-right: 24px; }
+.deck-tile .dt-type { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: #a98fc0; margin: 2px 0 5px; }
+.deck-tile .dt-text { font-size: 10.5px; line-height: 1.42; color: #cabbd8; }
+.deck-tile .dt-up { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: #e8b45a; margin-top: 5px; }
+.deck-relics { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.deck-relic {
+  font-size: 11px; color: #f0dcc0; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(232, 180, 90, 0.42); background: rgba(38, 24, 52, 0.9);
+}
+.deck-relic b { color: #ffd08a; }
+.deck-relic.none { border-color: rgba(200, 180, 220, 0.2); color: #9b8bb4; }
+.deck-foot { margin-top: 14px; font-size: 11px; letter-spacing: 0.1em; color: #8f7fa8; }
+.deck-foot b { color: #f0d9b8; }
+
+/* Player debuffs and buffs, so a Weak on you is as visible as an intent on a foe. */
+.player-status { position: absolute; left: 34px; bottom: 132px; display: flex; gap: 6px; }
+.pstat {
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 6px; color: #ffd9c0;
+  background: rgba(70, 26, 30, 0.9); border: 1px solid rgba(255, 140, 110, 0.45);
+}
+.pstat.good { color: #cfe8c0; background: rgba(30, 52, 30, 0.9); border-color: rgba(150, 220, 140, 0.45); }
+
+/* A price on a reward tile: the shop spends gold, so the gold has to be readable. */
+.reward-card .rc-price { margin-top: 10px; font-size: 13px; color: #ffd08a; letter-spacing: 0.08em; }
+.reward-card.poor { opacity: 0.45; cursor: not-allowed; }
+.reward-card.poor:hover { transform: none; box-shadow: 0 16px 30px rgba(0, 0, 0, 0.5); }
+.gold-line { color: #ffd08a; }
+
 .pile-plate, #energy, #end-turn { opacity: 1; transition: opacity 180ms ease; }
 body:not(.in-combat) .pile-plate,
 body:not(.in-combat) #energy,
