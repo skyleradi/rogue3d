@@ -8,7 +8,7 @@
 
 export const FOES = {
   cindermite: {
-    name: 'Cinder Mite', hp: [14, 18], art: { shape: 'mite', color: 0xff7a3d, glow: 0xffb066, size: 0.55, eyes: 2, horns: 0 },
+    name: 'Cinder Mite', hp: [14, 18], art: { shape: 'mite', kind: 'imp', color: 0xff7a3d, glow: 0xffb066, size: 0.85, eyes: 2, horns: 0 },
     moves: [
       { id: 'nip', name: 'Nip', intent: 'attack', dmg: 5, hits: 1, w: 4 },
       { id: 'scuttle', name: 'Scuttle', intent: 'defend', block: 5, w: 2 },
@@ -16,7 +16,7 @@ export const FOES = {
     ],
   },
   ashhound: {
-    name: 'Ash Hound', hp: [26, 32], art: { shape: 'hound', color: 0x8a6a55, glow: 0xffa04a, size: 0.8, eyes: 3, horns: 0 },
+    name: 'Ash Hound', hp: [26, 32], art: { shape: 'hound', kind: 'beast', color: 0x8a6a55, glow: 0xffa04a, size: 1.15, eyes: 3, horns: 0 },
     moves: [
       { id: 'bite', name: 'Bite', intent: 'attack', dmg: 9, hits: 1, w: 3 },
       { id: 'howl', name: 'Howl', intent: 'buff', ops: [{ op: 'str', v: 2 }], w: 1 },
@@ -24,7 +24,7 @@ export const FOES = {
     ],
   },
   glasssentry: {
-    name: 'Glass Sentry', hp: [34, 40], art: { shape: 'sentry', color: 0x7fd8e6, glow: 0xd8fbff, size: 1.0, eyes: 1, horns: 2 },
+    name: 'Glass Sentry', hp: [34, 40], art: { shape: 'sentry', kind: 'sentry', color: 0x7fd8e6, glow: 0xd8fbff, size: 1.2, eyes: 1, horns: 2 },
     moves: [
       { id: 'sweep', name: 'Sweep', intent: 'attack', dmg: 10, hits: 1, w: 3 },
       { id: 'shell', name: 'Prism Shell', intent: 'defend', block: 10, w: 2 },
@@ -32,7 +32,7 @@ export const FOES = {
     ],
   },
   emberwisp: {
-    name: 'Ember Wisp', hp: [20, 24], art: { shape: 'wisp', color: 0xffc94d, glow: 0xfff0a0, size: 0.7, eyes: 2, horns: 0 },
+    name: 'Ember Wisp', hp: [20, 24], art: { shape: 'wisp', kind: 'wisp', color: 0xffc94d, glow: 0xfff0a0, size: 1.0, eyes: 2, horns: 0 },
     moves: [
       { id: 'flash', name: 'Flash', intent: 'debuff', ops: [{ op: 'status', key: 'weak', v: 1, who: 'player' }], w: 2 },
       { id: 'spark', name: 'Spark', intent: 'attack', dmg: 7, hits: 1, w: 3 },
@@ -40,7 +40,7 @@ export const FOES = {
     ],
   },
   rustmarionette: {
-    name: 'Rust Marionette', hp: [30, 36], art: { shape: 'marionette', color: 0xa8603c, glow: 0xff9a55, size: 0.95, eyes: 2, horns: 1 },
+    name: 'Rust Marionette', hp: [30, 36], art: { shape: 'marionette', kind: 'puppet', color: 0xa8603c, glow: 0xff9a55, size: 1.05, eyes: 2, horns: 1 },
     moves: [
       { id: 'strings', name: 'Strings', intent: 'debuff', ops: [{ op: 'status', key: 'vulnerable', v: 2, who: 'player' }], w: 1 },
       { id: 'jerk', name: 'Jerk', intent: 'attack', dmg: 6, hits: 2, w: 3 },
@@ -48,7 +48,7 @@ export const FOES = {
     ],
   },
   hollowmonk: {
-    name: 'Hollow Monk', hp: [42, 48], art: { shape: 'monk', color: 0x6b6f9c, glow: 0x9fb4ff, size: 1.0, eyes: 0, horns: 0 },
+    name: 'Hollow Monk', hp: [42, 48], art: { shape: 'monk', kind: 'mage', color: 0x6b6f9c, glow: 0x9fb4ff, size: 1.1, eyes: 0, horns: 0 },
     moves: [
       { id: 'strike', name: 'Palm', intent: 'attack', dmg: 8, hits: 2, w: 3 },
       { id: 'meditate', name: 'Meditate', intent: 'buff', block: 12, ops: [{ op: 'block', v: 12 }], w: 2 },
@@ -56,7 +56,7 @@ export const FOES = {
     ],
   },
   slagwarden: {
-    name: 'Slag Warden', elite: true, hp: [64, 72], art: { shape: 'warden', color: 0xd2603f, glow: 0xffd08a, size: 1.25, eyes: 4, horns: 2 },
+    name: 'Slag Warden', elite: true, hp: [64, 72], art: { shape: 'warden', kind: 'knight', color: 0xd2603f, glow: 0xffd08a, size: 1.3, eyes: 4, horns: 2 },
     moves: [
       { id: 'cleave', name: 'Cleave', intent: 'attack', dmg: 13, hits: 1, w: 3 },
       { id: 'quench', name: 'Quench', intent: 'defend', block: 14, w: 2 },
@@ -64,7 +64,7 @@ export const FOES = {
     ],
   },
   twinbell: {
-    name: 'Twin Bell', elite: true, hp: [70, 78], art: { shape: 'bell', color: 0xb08a4a, glow: 0xffe08a, size: 1.2, eyes: 2, horns: 3 },
+    name: 'Twin Bell', elite: true, hp: [70, 78], art: { shape: 'bell', kind: 'bell', color: 0xb08a4a, glow: 0xffe08a, size: 1.1, eyes: 2, horns: 3 },
     moves: [
       { id: 'toll', name: 'Toll', intent: 'attack', dmg: 6, hits: 3, w: 3 },
       { id: 'peal', name: 'Peal', intent: 'debuff', ops: [{ op: 'status', key: 'weak', v: 2, who: 'player' }, { op: 'status', key: 'vulnerable', v: 2, who: 'player' }], w: 1 },
@@ -72,7 +72,7 @@ export const FOES = {
     ],
   },
   ashencrown: {
-    name: 'The Ashen Crown', boss: true, hp: [150, 160], art: { shape: 'crown', color: 0x8f3f5a, glow: 0xff9ad0, size: 1.5, eyes: 5, horns: 4 },
+    name: 'The Ashen Crown', boss: true, hp: [150, 160], art: { shape: 'crown', kind: 'king', color: 0x8f3f5a, glow: 0xff9ad0, size: 1.2, eyes: 5, horns: 4 },
     moves: [
       { id: 'edict', name: 'Edict', intent: 'attack', dmg: 14, hits: 1, w: 2 },
       { id: 'coronet', name: 'Coronet', intent: 'defend', block: 18, w: 2 },

@@ -2,6 +2,7 @@
 // silhouettes differ without an image file; the intent badge above the head is what
 // the player actually plans against, and the health bar carries the name.
 import { THREE } from './three-bridge.js';
+import { buildFigure } from './figure.js';
 
 const INTENT_TINT = { attack: '#ff8f6b', defend: '#7fd0ff', buff: '#c8f08a', debuff: '#d49bff', unknown: '#ffe08a' };
 
@@ -137,109 +138,31 @@ export class FoeView {
   }
 
   body(art) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: art.color, roughness: 0.55, metalness: 0.25, emissive: new THREE.Color(art.glow).multiplyScalar(0.12) });
-    const accent = new THREE.MeshStandardMaterial({ color: art.glow, emissive: new THREE.Color(art.glow), emissiveIntensity: 0.9, roughness: 0.3 });
-    const s = art.size;
-    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z);
-      mesh.rotation.set(rx, ry, rz);
-      mesh.castShadow = true;
-      g.add(mesh);
-      return mesh;
-    };
-    switch (art.shape) {
-      case 'mite':
-        add(new THREE.IcosahedronGeometry(0.62, 1), mat, 0, 0.7, 0);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          add(new THREE.CylinderGeometry(0.045, 0.02, 0.7, 5), mat, Math.cos(a) * 0.55, 0.35, Math.sin(a) * 0.55, Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
-        }
-        break;
-      case 'hound':
-        add(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.42, 0.9, 6, 12) : new THREE.CylinderGeometry(0.42, 0.42, 1.6, 12), mat, 0, 0.85, 0, 0, 0, Math.PI / 2);
-        add(new THREE.ConeGeometry(0.3, 0.6, 6), mat, 0.95, 1.05, 0, 0, 0, -Math.PI / 2.4);
-        for (const zz of [-0.28, 0.28]) add(new THREE.CylinderGeometry(0.09, 0.07, 0.75, 6), mat, -0.15, 0.35, zz);
-        break;
-      case 'sentry':
-        add(new THREE.BoxGeometry(0.9, 1.5, 0.5), mat, 0, 1.0, 0);
-        add(new THREE.OctahedronGeometry(0.42, 0), accent, 0, 1.85, 0);
-        for (const x of [-0.75, 0.75]) add(new THREE.ConeGeometry(0.16, 0.8, 5), accent, x, 1.5, 0, 0, 0, x > 0 ? -0.4 : 0.4);
-        break;
-      case 'wisp':
-        add(new THREE.SphereGeometry(0.5, 18, 14), accent, 0, 1.0, 0);
-        add(new THREE.SphereGeometry(0.72, 16, 12), new THREE.MeshBasicMaterial({ color: art.glow, transparent: true, opacity: 0.16 }), 0, 1.0, 0);
-        for (let i = 0; i < 3; i++) add(new THREE.SphereGeometry(0.13, 10, 8), accent, Math.cos(i * 2.1) * 0.42, 0.62 - i * 0.12, Math.sin(i * 2.1) * 0.42);
-        break;
-      case 'marionette':
-        add(new THREE.BoxGeometry(0.62, 1.0, 0.4), mat, 0, 0.95, 0);
-        add(new THREE.SphereGeometry(0.36, 16, 12), mat, 0, 1.72, 0);
-        for (const x of [-0.5, 0.5]) add(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 5), mat, x, 1.0, 0, 0, 0, x > 0 ? 0.5 : -0.5);
-        for (const x of [-0.2, 0.2]) add(new THREE.CylinderGeometry(0.015, 0.015, 1.1, 4), accent, x, 2.5, 0);
-        break;
-      case 'monk':
-        add(new THREE.ConeGeometry(0.66, 1.7, 10), mat, 0, 0.95, 0);
-        add(new THREE.SphereGeometry(0.34, 16, 12), mat, 0, 1.9, 0);
-        add(new THREE.TorusGeometry(0.5, 0.05, 8, 24), accent, 0, 1.1, 0, Math.PI / 2, 0, 0);
-        break;
-      case 'warden':
-        add(new THREE.BoxGeometry(1.1, 1.5, 0.7), mat, 0, 1.0, 0);
-        add(new THREE.BoxGeometry(0.55, 0.5, 0.55), mat, 0, 1.95, 0);
-        add(new THREE.TorusGeometry(0.55, 0.09, 8, 20), accent, 0, 1.35, 0.36, 0, 0, 0);
-        for (const x of [-0.95, 0.95]) add(new THREE.ConeGeometry(0.2, 0.9, 6), accent, x, 1.5, 0, 0, 0, x > 0 ? -0.5 : 0.5);
-        break;
-      case 'bell':
-        add(new THREE.CylinderGeometry(0.2, 0.85, 1.5, 14, 1, true), mat, 0, 1.1, 0);
-        add(new THREE.TorusGeometry(0.35, 0.07, 8, 20), accent, 0, 1.95, 0, Math.PI / 2, 0, 0);
-        add(new THREE.SphereGeometry(0.16, 12, 10), accent, 0, 0.32, 0);
-        break;
-      case 'crown':
-        add(new THREE.CylinderGeometry(0.55, 1.15, 1.9, 9), mat, 0, 1.15, 0);
-        add(new THREE.SphereGeometry(0.5, 18, 14), mat, 0, 2.25, 0);
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2;
-          add(new THREE.ConeGeometry(0.11, 0.7, 5), accent, Math.cos(a) * 0.42, 2.72, Math.sin(a) * 0.42);
-        }
-        add(new THREE.TorusGeometry(1.0, 0.06, 8, 28), accent, 0, 0.35, 0, Math.PI / 2, 0, 0);
-        // A broken halo of shards orbiting the crown: cheap geometry, but it
-        // stops the boss reading as a plain cone in a wide shot.
-        {
-          const shards = new THREE.Group();
-          for (let i = 0; i < 7; i++) {
-            const a = (i / 7) * Math.PI * 2;
-            const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.17 + (i % 3) * 0.05, 0), accent);
-            sh.position.set(Math.cos(a) * 1.55, 1.5 + (i % 4) * 0.45, Math.sin(a) * 1.55);
-            sh.rotation.set(a, a * 1.7, 0);
-            shards.add(sh);
-          }
-          g.add(shards);
-          g.userData.shards = shards;
-        }
-        // floor aura - a wide additive disc so the boss owns its patch of floor
-        {
-          const aura = new THREE.Mesh(
-            new THREE.RingGeometry(1.25, 2.5, 48),
-            new THREE.MeshBasicMaterial({ color: art.glow, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
-          );
-          aura.rotation.x = -Math.PI / 2;
-          aura.position.y = 0.015;
-          g.add(aura);
-          g.userData.aura = aura;
-        }
-        break;
-      default:
-        add(new THREE.DodecahedronGeometry(0.8, 0), mat, 0, 1.0, 0);
+    // A named figure, not a polyhedron: the renderer asks figure.js for a knight,
+    // a mage or a hound and only scales it to the encounter's size.
+    const g = buildFigure(art.kind || art.shape || 'imp', art);
+    g.scale.setScalar(art.size);
+    if (art.kind === 'king') {
+      const shards = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.17 + (i % 3) * 0.05, 0),
+          new THREE.MeshStandardMaterial({ color: art.glow, emissive: new THREE.Color(art.glow), emissiveIntensity: 1.1, roughness: 0.3 }));
+        sh.position.set(Math.cos(a) * 1.7, 1.7 + (i % 4) * 0.5, Math.sin(a) * 1.7);
+        sh.rotation.set(a, a * 1.7, 0);
+        shards.add(sh);
+      }
+      g.add(shards);
+      g.userData.shards = shards;
+      const aura = new THREE.Mesh(
+        new THREE.RingGeometry(1.6, 3.0, 56),
+        new THREE.MeshBasicMaterial({ color: art.glow, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+      );
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = 0.015;
+      g.add(aura);
+      g.userData.aura = aura;
     }
-    // eyes
-    const eyeCount = art.eyes || 2;
-    for (let i = 0; i < eyeCount; i++) {
-      const spread = (i - (eyeCount - 1) / 2) * 0.19;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), accent);
-      eye.position.set(spread, art.shape === 'sentry' ? 1.15 : 1.5, 0.34);
-      g.add(eye);
-    }
-    g.scale.setScalar(s);
     return g;
   }
 
@@ -383,6 +306,16 @@ export class FoeView {
       const bob = Math.sin(this.time * 1.6 + (entry.base.x * 0.7)) * 0.08;
       entry.root.position.y = bob;
       entry.body.rotation.y = Math.sin(this.time * 0.8 + entry.base.x) * 0.12;
+      const ud = entry.body.userData || {};
+      if (ud.runes) ud.runes.rotation.y += dt * 1.6;
+      if (ud.motes) ud.motes.rotation.y -= dt * 2.2;
+      if (ud.armR) {
+        const swing = entry.lunge ? Math.sin(Math.min(1, entry.lunge.t / 0.26) * Math.PI) : 0;
+        ud.armR.rotation.x = swing * -1.2;
+      }
+      entry.body.traverse((o) => {
+        if (o.userData && o.userData.spin) o.rotation.y += dt * o.userData.spin;
+      });
       const shards = entry.body.userData && entry.body.userData.shards;
       if (shards) shards.rotation.y = this.time * 0.55;
       const aura = entry.body.userData && entry.body.userData.aura;
@@ -405,8 +338,8 @@ export class FoeView {
       if (entry.hitT > 0) {
         entry.hitT -= dt;
         const k = Math.max(0, entry.hitT / 0.28);
-        entry.body.children.forEach((m) => {
-          if (m.material && m.material.emissiveIntensity !== undefined) m.material.emissiveIntensity = 0.12 + k * 0.9;
+        (entry.body.userData.meshes || entry.body.children).forEach((m) => {
+          if (m.material && m.material.emissiveIntensity !== undefined) m.material.emissiveIntensity = 0.1 + k * 0.9;
         });
         entry.root.position.x = entry.base.x + Math.sin(k * 22) * 0.06 * k;
       }

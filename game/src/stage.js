@@ -45,6 +45,12 @@ export class Stage {
     this.scene.add(ember);
     this.ember = ember;
 
+    // Front fill, kept on the camera: without it, armour and cloaks lit only from
+    // behind read as flat black cut-outs instead of figures.
+    const fill = new THREE.DirectionalLight(0xbcd0ff, 0.62);
+    fill.position.set(0, 3.4, 12);
+    this.scene.add(fill);
+
     this.floor = this.makeFloor();
     this.scene.add(this.floor);
     this.pillars = this.makePillars();

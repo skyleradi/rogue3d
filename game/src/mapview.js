@@ -84,6 +84,10 @@ export class MapView {
       }
     }
 
+    // Stone plinths under a lit sigil: rooms are places on a road, not icons
+    // hovering in the dark. The plinth carries the shadow, the sigil the colour.
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b3448, roughness: 0.88, metalness: 0.12 });
+    const stoneTrim = new THREE.MeshStandardMaterial({ color: 0x2a2338, roughness: 0.7, metalness: 0.25 });
     for (const node of map.nodes) {
       const pos = positions.get(node.id);
       const color = NODE_COLOR[node.type] || 0xffffff;
@@ -92,31 +96,68 @@ export class MapView {
       const mat = new THREE.MeshStandardMaterial({
         color,
         emissive: new THREE.Color(color),
-        emissiveIntensity: reachable ? 0.85 : isCurrent ? 0.7 : 0.22,
-        roughness: 0.35,
-        metalness: 0.4,
+        emissiveIntensity: reachable ? 0.9 : isCurrent ? 0.72 : 0.24,
+        roughness: 0.34,
+        metalness: 0.35,
         transparent: true,
-        opacity: node.visited && !isCurrent ? 0.35 : 1,
+        opacity: node.visited && !isCurrent ? 0.4 : 1,
       });
-      const mesh = new THREE.Mesh(this.geometryFor(node.type), mat);
-      mesh.position.copy(pos);
-      mesh.userData.nodeId = node.id;
-      mesh.castShadow = true;
-      this.group.add(mesh);
+      const holder = new THREE.Group();
+      holder.position.copy(pos);
+      holder.userData.nodeId = node.id;
+      holder.userData.roomType = node.type;
+
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.44, 0.28, 8), stoneMat);
+      plinth.position.y = -0.14;
+      plinth.castShadow = true;
+      plinth.userData.nodeId = node.id;
+      holder.add(plinth);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 20), stoneTrim);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = 0.01;
+      holder.add(trim);
+
+      const sigil = new THREE.Mesh(this.geometryFor(node.type), mat);
+      sigil.position.y = 0.38;
+      sigil.castShadow = true;
+      sigil.userData.nodeId = node.id;
+      holder.add(sigil);
+
       if (reachable || isCurrent) {
-        const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), ringMat);
-        ring.position.copy(pos);
+        const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 30), ringMat);
         ring.rotation.x = -Math.PI / 2;
-        ring.userData.nodeId = node.id;
-        this.group.add(ring);
+        ring.position.y = 0.03;
+        holder.add(ring);
       }
       const label = this.makeLabel(roomLabel(node.type), color, node.type === 'boss');
-      label.position.copy(pos).add(new THREE.Vector3(0, 0.62, 0));
-      this.group.add(label);
-      if (reachable) this.pickables.push(mesh);
-      this.nodes.set(node.id, { node, mesh, pos });
+      label.position.y = 0.98;
+      holder.add(label);
+
+      this.group.add(holder);
+      if (reachable) this.pickables.push(plinth);
+      this.nodes.set(node.id, { node, mesh: sigil, plinth, holder, pos });
     }
+
+    // Torches along the road: three warm points that make the climb feel walked.
+    this.torches = [];
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x241d2e, roughness: 0.85 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb257 });
+    const spots = [[-2.9, 0.2, 2.2], [2.9, 0.2, -1.4], [-2.6, 0.2, -6.2], [2.6, 0.2, -9.6]];
+    for (const [x, y, z] of spots) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.3, 6), postMat);
+      post.position.set(x, y + 0.65, z);
+      post.castShadow = true;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.16, 8), postMat);
+      bowl.position.set(x, y + 1.36, z);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.4, 7), flameMat);
+      flame.position.set(x, y + 1.6, z);
+      const light = new THREE.PointLight(0xff9440, 3.4, 9, 2);
+      light.position.set(x, y + 1.7, z);
+      this.group.add(post, bowl, flame, light);
+      this.torches.push({ flame, light, seed: Math.random() * 10 });
+    }
+
     this.group.position.y = 0;
   }
 
@@ -171,6 +212,11 @@ export class MapView {
       entry.mesh.material.emissiveIntensity = reachable
         ? 0.7 + Math.sin(this.time * 3.2 + entry.pos.z) * 0.28
         : id === this.currentId ? 0.7 : 0.22;
+    }
+    for (const t of this.torches || []) {
+      const f = 0.72 + Math.sin(this.time * 9 + t.seed) * 0.16 + Math.sin(this.time * 21.7 + t.seed) * 0.08;
+      t.light.intensity = 2.6 + f * 1.5;
+      t.flame.scale.set(1, 0.85 + f * 0.4, 1);
     }
   }
 
