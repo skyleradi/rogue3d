@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Emberdeck — The Ashen Crown</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud" class="hud">
+      <div class="plate run-plate">
+        <div class="hp-row">
+          <span class="hp-label">HP</span>
+          <div class="hp-bar"><div id="hp-fill" class="hp-fill"></div></div>
+          <span id="hp-text" class="hp-text">70/70</span>
+        </div>
+        <div class="sub-row">
+          <span id="floor-text">Floor 1</span>
+          <span id="gold-text">◈ 0</span>
+          <span id="seed-text"></span>
+        </div>
+      </div>
+
+      <div class="plate pile-plate">
+        <div class="pile"><span class="pile-n">Draw</span><span id="draw-count">5</span></div>
+        <div class="pile"><span class="pile-n">Discard</span><span id="discard-count">0</span></div>
+        <div class="pile"><span class="pile-n">Exhaust</span><span id="exhaust-count">0</span></div>
+      </div>
+
+      <div id="relic-row" class="relic-row"></div>
+
+      <div id="energy" class="energy">
+        <div class="energy-orb"><span id="energy-num">3</span><span class="energy-max">/3</span></div>
+        <div class="energy-label">Energy</div>
+      </div>
+
+      <button id="end-turn" class="end-turn">End Turn</button>
+
+      <div id="log" class="log"></div>
+      <div id="hint" class="hint"></div>
+
+      <div id="turn-banner" class="turn-banner"></div>
+    </div>
+
+    <div id="title" class="screen">
+      <div class="title-inner">
+        <div class="kicker">A three-dimensional roguelike deckbuilder</div>
+        <h1>EMBERDECK</h1>
+        <h2>The Ashen Crown</h2>
+        <p class="blurb">
+          Climb fourteen floors of a cooling spire. Build a deck from what you find,
+          read every enemy's intent, and take the crown before it takes you.
+        </p>
+        <button id="start-btn" class="cta">Begin the climb</button>
+        <div class="legend">
+          <span><b>1–9</b> play card</span><span><b>Click</b> pick target</span><span><b>Space</b> end turn</span><span><b>M</b> map</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="reward" class="screen hidden">
+      <div class="reward-inner">
+        <h2 id="reward-title">Spoils</h2>
+        <p id="reward-sub" class="sub">Choose one card to add to your deck.</p>
+        <div id="reward-cards" class="reward-cards"></div>
+        <button id="skip-reward" class="ghost">Skip</button>
+      </div>
+    </div>
+
+    <div id="gameover" class="screen hidden">
+      <div class="over-inner">
+        <h1 id="over-title">The Spire Wins</h1>
+        <p id="over-sub" class="sub"></p>
+        <div id="over-stats" class="over-stats"></div>
+        <button id="restart-btn" class="cta">Climb again</button>
+      </div>
+    </div>
+
+    <div id="tooltip" class="tooltip hidden"></div>
+
+    <script src="vendor/three.min.js"></script>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
